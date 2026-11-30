@@ -1,2 +1,6 @@
-# Auto detect text files and perform LF normalization
+# Normaliza finais de linha para LF no repositório
 * text=auto
+
+# Scripts executados dentro dos containers precisam de LF mesmo em checkout no Windows
+*.sh text eol=lf
+Dockerfile text eol=lf

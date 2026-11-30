@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "safehorizon"
+dynamic = ["version"]
+description = "Pipeline, warehouse e modelos de previsão para o catálogo sísmico global da USGS."
+readme = "README.md"
+license = { file = "LICENSE" }
+authors = [{ name = "Kaio Yuri" }]
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "psycopg[binary]>=3.2",
+    "requests>=2.31",
+    "scikit-learn>=1.4",
+    "scipy>=1.11",
+    "statsmodels>=0.14.2",
+]
+keywords = ["earthquake", "seismology", "usgs", "forecasting", "data-engineering", "postgresql"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+
+[project.optional-dependencies]
+prophet = ["prophet>=1.1.5"]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+safehorizon = "safehorizon.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "safehorizon.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+markers = ["integration: precisa de um PostgreSQL (SAFEHORIZON_TEST_DATABASE_URL)"]
+filterwarnings = ["ignore::DeprecationWarning:holidays.*"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+extend-exclude = ["dashboard"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]  # acentos e travessões em textos em português
+
+[tool.ruff.lint.isort]
+known-first-party = ["safehorizon", "usgs_csv"]

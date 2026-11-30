@@ -1,8 +1,25 @@
-data/
-*.csv
-*.html
+# Python
 __pycache__/
-*.pyc
-*.pyo
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
 
+# Ambientes e segredos
 .venv/
+venv/
+.env
+.env.local
+
+# Airflow rodando fora do Docker
+airflow/logs/
+airflow.cfg
+airflow.db
+
+# Editores / SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
