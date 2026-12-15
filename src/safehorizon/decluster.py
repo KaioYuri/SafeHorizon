@@ -28,6 +28,11 @@ log = logging.getLogger(__name__)
 EARTH_RADIUS_KM = 6371.0
 KM_PER_DEGREE = np.pi * EARTH_RADIUS_KM / 180
 
+# Um UPDATE em core.earthquake guarda memória por linha até o fim do comando:
+# no compute mínimo do Neon (0,25 CU, ~1 GB), ~100 mil linhas de uma vez
+# estouram a memória. Lotes deste tamanho ficam com folga de sobra.
+UPDATE_BATCH_ROWS = 20_000
+
 
 def window_distance_km(magnitude: np.ndarray | float) -> np.ndarray:
     return 10 ** (0.1238 * np.asarray(magnitude) + 0.983)
@@ -130,24 +135,34 @@ def run(conn: psycopg.Connection, run: Run) -> dict:
     conn.execute(
         """
         CREATE TEMP TABLE decluster_result (
-            event_id text PRIMARY KEY, mainshock_id text, is_mainshock boolean
+            event_id text PRIMARY KEY, mainshock_id text, is_mainshock boolean, batch integer
         )
         """
     )
     with conn.cursor().copy("COPY decluster_result FROM STDIN") as copy:
-        for event_id, main_id, is_main in zip(ids, mainshock_ids, result.is_mainshock, strict=True):
-            copy.write_row((event_id, main_id, bool(is_main)))
-    changed = conn.execute(
-        """
-        UPDATE core.earthquake e
-        SET mainshock_id = d.mainshock_id,
-            is_mainshock = d.is_mainshock
-        FROM decluster_result d
-        WHERE e.event_id = d.event_id
-          AND (e.mainshock_id IS DISTINCT FROM d.mainshock_id
-               OR e.is_mainshock IS DISTINCT FROM d.is_mainshock)
-        """
-    ).rowcount
+        for n, (event_id, main_id, is_main) in enumerate(
+            zip(ids, mainshock_ids, result.is_mainshock, strict=True)
+        ):
+            copy.write_row((event_id, main_id, bool(is_main), n // UPDATE_BATCH_ROWS))
+    conn.execute("CREATE INDEX ON decluster_result (batch)")
+    conn.execute("ANALYZE decluster_result")
+
+    # Tudo na mesma transação: ou o catálogo inteiro muda, ou nada muda.
+    changed = 0
+    for batch in range(-(-len(ids) // UPDATE_BATCH_ROWS)):
+        changed += conn.execute(
+            """
+            UPDATE core.earthquake e
+            SET mainshock_id = d.mainshock_id,
+                is_mainshock = d.is_mainshock
+            FROM decluster_result d
+            WHERE d.batch = %s
+              AND e.event_id = d.event_id
+              AND (e.mainshock_id IS DISTINCT FROM d.mainshock_id
+                   OR e.is_mainshock IS DISTINCT FROM d.is_mainshock)
+            """,
+            (batch,),
+        ).rowcount
     conn.execute("DROP TABLE decluster_result")
     conn.commit()
 
