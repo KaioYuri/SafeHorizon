@@ -30,6 +30,8 @@ jobs:
     timeout-minutes: 60
     env:
       SAFEHORIZON_DATABASE_URL: ${{ secrets.SAFEHORIZON_DATABASE_URL }}
+      # Instalado com "pip install .", o pacote não leva warehouse/ junto.
+      SAFEHORIZON_MIGRATIONS_DIR: ${{ github.workspace }}/warehouse/migrations
       JOB: ${{ github.event_name == 'workflow_dispatch' && inputs.job || (github.event.schedule == '40 4 * * 1' && 'model' || 'update') }}
       LABEL: gha:${{ github.workflow }}:${{ github.run_id }}
     steps:
